@@ -1,0 +1,11 @@
+spawn /Users/gmacbookair/.local/bin/firebase init dataconnect --project trip-chongqing
+expect "Do you want to generate schema and queries with Gemini?" {
+    send "N\r"
+}
+expect "Do you want to create an app template?" {
+    send "\033\[B\033\[B\033\[B\r"
+}
+expect "Please select a location for your Data Connect service" {
+    send "\r"
+}
+expect eof

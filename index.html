@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chongqing Trip Planner</title>
+    <link rel="manifest" href="./manifest.json">
+    <meta name="theme-color" content="#10b981">
+    <link rel="apple-touch-icon" href="https://via.placeholder.com/192/10b981/ffffff?text=%F0%9F%A7%B3">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+
+<body>
+    <div id="time-shift-toast">
+        <div class="time-shift-info">
+            <span class="time-shift-title">⏱️ ปรับเวลาที่เหลือทั้งหมด?</span>
+            <span id="time-shift-text" class="time-shift-desc">เวลาเปลี่ยนไป +30 นาที</span>
+        </div>
+        <div style="display:flex; gap:8px;">
+            <button class="btn-shift-no" onclick="closeTimeShift()">ไม่เป็นไร</button>
+            <button class="btn-shift-yes" onclick="applyTimeShift()">ปรับเลย</button>
+        </div>
+    </div>
+
+    <div id="toast"></div>
+    <div id="save-badge">💾 บันทึกแล้ว</div>
+    <div id="session-bar">
+        <span id="session-url">กำลังโหลด...</span>
+        <button onclick="copySessionLink()">🔗 คัดลอก Link แชร์</button>
+    </div>
+
+    <div id="modal" class="modal-backdrop">
+        <div class="mc">
+            <button class="close-btn" onclick="document.getElementById('modal').style.display='none'">ปิด</button>
+            <h2>🇨🇳 คู่มือเอาตัวรอดมือใหม่ในจีน</h2>
+            <p><b>1. แอปที่ต้องมี:</b></p>
+            <ul>
+                <li><b>Alipay / WeChat:</b> ผูกบัตร YouTrip/Planet ก่อนไป จีนแทบไม่รับเงินสดแล้ว</li>
+                <li><b>Amap (高德地图):</b> แม่นกว่า Google Maps ในจีนมาก</li>
+                <li><b>DiDi / Trip.com:</b> เรียกแท็กซี่ผ่าน Alipay ได้เลย</li>
+                <li><b>VPN / Sim2Fly:</b> เล่น Line, IG, FB ได้ปกติ</li>
+            </ul>
+            <p><b>2. ลิฟต์ทะลุมิติ:</b></p>
+            <ul>
+                <li>ฉงชิ่งเป็นเมือง 3 มิติ เดินเข้าห้างชั้น 1 กดลิฟต์ไปชั้น B4 จะโผล่ถนนอีกเส้น!</li>
+                <li>MRT ลึกมาก มีสแกนกระเป๋าทุกสถานี</li>
+            </ul>
+            <p><b>3. กิน &amp; ห้องน้ำ:</b></p>
+            <ul>
+                <li>ส่วนใหญ่เป็นส้วมนั่งยอง พกทิชชู่เสมอ</li>
+                <li>สั่ง "เวยล่า" (微辣) = เผ็ดน้อย</li>
+            </ul>
+        </div>
+    </div>
+
+    <div id="expense-modal" class="modal-backdrop">
+        <div class="mc">
+            <button class="close-btn" onclick="document.getElementById('expense-modal').style.display='none'">ปิด</button>
+            <h2 id="expense-modal-title">💰 ลงบัญชีค่าใช้จ่าย</h2>
+            
+            <input type="hidden" id="expense-item-id">
+            
+            <div class="expense-input-group">
+                <label>จำนวนเงิน (หยวน ¥)</label>
+                <input type="number" id="expense-amount" class="expense-input" placeholder="เช่น 150">
+            </div>
+            
+            <div class="expense-input-group">
+                <label>ใครเป็นคนจ่าย?</label>
+                <select id="expense-payer" class="expense-input">
+                    <option value="Me">ฉัน (Me)</option>
+                    <option value="FriendA">เพื่อน A</option>
+                    <option value="FriendB">เพื่อน B</option>
+                </select>
+            </div>
+            
+            <div class="expense-input-group">
+                <label>หารกับใครบ้าง?</label>
+                <div>
+                    <label class="person-checkbox"><input type="checkbox" class="expense-split" value="Me" checked> ฉัน (Me)</label>
+                    <label class="person-checkbox"><input type="checkbox" class="expense-split" value="FriendA" checked> เพื่อน A</label>
+                    <label class="person-checkbox"><input type="checkbox" class="expense-split" value="FriendB" checked> เพื่อน B</label>
+                </div>
+            </div>
+            
+            <button class="btn btn-g btn-full-width" onclick="saveExpense()">บันทึกค่าใช้จ่าย</button>
+        </div>
+    </div>
+
+    <div id="transit-modal" class="modal-backdrop">
+        <div class="mc">
+            <button class="close-btn" onclick="document.getElementById('transit-modal').style.display='none'">ปิด</button>
+            <h2>🚆 สรุปการเดินทางวันนี้</h2>
+            <div id="transit-list" class="modal-content-scroll">
+                <!-- Transit summary will be injected here -->
+            </div>
+        </div>
+    </div>
+
+    <div id="sidebar">
+        <div class="header">
+            <div class="header-top">
+                <div>
+                    <h1 id="day-title">Day 1: มหานคร 3 มิติ 🌉</h1>
+                    <div class="weather-widget" id="weather-widget">
+                        <span class="weather-icon">🌤️</span>
+                        <span class="weather-temp">15°C</span>
+                        <span>โอกาสฝน 20% (ดึงข้อมูล...)</span>
+                    </div>
+                </div>
+                <button class="btn-trash" onclick="openTrashModal()" title="ดูสถานที่ที่ลบไปแล้ว" style="background:#f1f5f9;color:#64748b;border:1px solid #cbd5e1;border-radius:6px;padding:8px;font-size:0.85rem;cursor:pointer;transition:0.2s;display:flex;align-items:center;gap:4px;">🗑️ ถังขยะ <span id="trash-count" class="trash-badge">0</span></button>
+            </div>
+            <div class="subtitle">✨ เลื่อนเพื่อเปลี่ยนวัน | ✎ แตะแก้ข้อความ | ☰ ลากสลับคิว</div>
+            <div class="day-tabs" id="day-tabs-container"></div>
+            <div class="btn-row">
+                <button class="btn btn-y" onclick="document.getElementById('modal').style.display='flex'">💡 เตรียมตัว</button>
+                <button class="btn btn-g" onclick="showOverview()">🗺️ ภาพรวม</button>
+                <button class="btn btn-b" onclick="optimizeRoute()">🪄 เรียงเส้นทาง</button>
+                <button class="btn btn-p" onclick="showTransitSummary()">🚆 การเดินทาง</button>
+                <button class="btn btn-g" onclick="showExpenseSummary()">💰 สรุปค่าใช้จ่าย</button>
+                <button class="btn btn-b" id="copy-btn" onclick="copyItinerary()">📋 คัดลอก</button>
+                <button class="btn btn-p" id="share-btn" onclick="shareLink()">🔗 แชร์</button>
+            </div>
+            <div class="search-wrap">
+                <span class="search-icon">🔍</span>
+                <input class="search-input" id="search" placeholder="ค้นหาสถานที่..." oninput="filterCards(this.value)">
+                <button class="search-clear" id="search-clear" onclick="clearSearch()">✕</button>
+            </div>
+        </div>
+        <div id="itinerary-list" class="drop-zone"></div>
+        <div class="rec-header" onclick="toggleRecs()">
+            <span>⭐ Wishlist & แนะนำ</span>
+            <div class="wishlist-actions">
+                <button class="btn-add-wishlist" onclick="addNewItem('rec'); event.stopPropagation();" title="เพิ่ม Wishlist">+</button>
+                <span id="rec-icon">▼</span>
+            </div>
+        </div>
+        <div id="recommendation-list" class="drop-zone"></div>
+        <button class="fab-add" onclick="addNewItem('main')" title="เพิ่มสถานที่ในแพลน">+</button>
+    </div>
+
+    <div id="map"></div>
+
+    <div class="bottom-nav">
+        <div class="bottom-nav-inner">
+            <button class="nav-btn active" id="nav-list" onclick="switchMobileView('list')">
+                📋 แผนการเดินทาง
+            </button>
+            <button class="nav-btn" id="nav-map" onclick="switchMobileView('map')">
+                🗺️ แผนที่
+            </button>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script type="module" src="js/firebase-app.js"></script>
+    <script src="js/app.js"></script>
+</body>
+
+</html>
