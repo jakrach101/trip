@@ -1,7 +1,10 @@
-const CACHE_NAME = 'cq-trip-planner-v1';
+const CACHE_NAME = 'cq-trip-planner-v2';
 const urlsToCache = [
   './index.html',
   './manifest.json',
+  './css/styles.css',
+  './js/app.js',
+  './js/firebase-app.js',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'
 ];
@@ -16,7 +19,7 @@ self.addEventListener('install', event => {
 self.addEventListener('fetch', event => {
   // Only intercept GET requests
   if (event.request.method !== 'GET') return;
-  
+
   // Don't intercept Firebase requests
   if (event.request.url.includes('firebase')) return;
 
@@ -30,7 +33,7 @@ self.addEventListener('fetch', event => {
         return fetch(event.request).then(
           response => {
             // Check if we received a valid response
-            if(!response || response.status !== 200 || response.type !== 'basic') {
+            if (!response || response.status !== 200 || response.type !== 'basic') {
               return response;
             }
 

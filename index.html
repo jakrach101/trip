@@ -9,6 +9,8 @@
     <meta name="theme-color" content="#10b981">
     <link rel="apple-touch-icon" href="https://via.placeholder.com/192/10b981/ffffff?text=%F0%9F%A7%B3">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css" />
     <link rel="stylesheet" href="css/styles.css">
 </head>
 
@@ -26,6 +28,10 @@
 
     <div id="toast"></div>
     <div id="save-badge">💾 บันทึกแล้ว</div>
+    <div id="offline-badge"
+        style="display:none; position:fixed; top:70px; right:15px; background:#ef4444; color:white; padding:6px 14px; border-radius:30px; font-size:0.8rem; font-weight:700; z-index:4000; box-shadow:0 4px 10px rgba(239, 68, 68, 0.4);">
+        ⚠️ ออฟไลน์ (ข้อมูลอยู่ในเครื่อง)
+    </div>
     <div id="session-bar">
         <span id="session-url">กำลังโหลด...</span>
         <button onclick="copySessionLink()">🔗 คัดลอก Link แชร์</button>
@@ -55,46 +61,179 @@
         </div>
     </div>
 
+    <div id="trip-settings-modal" class="modal-backdrop">
+        <div class="mc" style="max-width: 400px;">
+            <button class="close-btn"
+                onclick="document.getElementById('trip-settings-modal').style.display='none'">ปิด</button>
+            <h2>⚙️ ตั้งค่าทริป</h2>
+
+            <div class="expense-input-group">
+                <label>ชื่อทริป</label>
+                <input type="text" id="trip-name-input" class="expense-input" placeholder="เช่น ทริปฉงชิ่ง 2026">
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px;">
+                <div class="expense-input-group" style="margin-bottom: 0;">
+                    <label>วันเริ่มต้น</label>
+                    <input type="date" id="trip-start-date" class="expense-input">
+                </div>
+                <div class="expense-input-group" style="margin-bottom: 0;">
+                    <label>วันสิ้นสุด</label>
+                    <input type="date" id="trip-end-date" class="expense-input">
+                </div>
+            </div>
+
+            <div
+                style="background: #f1f5f9; padding: 12px; border-radius: 8px; margin-bottom: 16px; font-size: 0.9rem; color: #475569; line-height: 1.5;">
+                💡 <b>หมายเหตุ:</b> จำนวนวันจะถูกคำนวณอัตโนมัติจากวันที่เลือก หากจำนวนวันลดลง
+                ข้อมูลของวันที่ถูกซ่อนจะไม่หายไป
+            </div>
+
+            <button class="btn btn-y"
+                style="width:100%; justify-content:center; margin-top:8px; background:#64748b; color:white; border:none;"
+                onclick="saveTripSettings()">บันทึกการตั้งค่า</button>
+        </div>
+    </div>
+
+    <!-- Add Place Modal -->
+    <div id="add-place-modal" class="modal-backdrop">
+        <div class="mc" style="max-width: 400px;">
+            <button class="close-btn"
+                onclick="document.getElementById('add-place-modal').style.display='none'">ปิด</button>
+            <h2>📍 เพิ่มสถานที่ใหม่</h2>
+
+            <div class="expense-input-group">
+                <label>เวลา (เช่น 09:00 - 10:30)</label>
+                <input type="text" id="new-place-time" class="expense-input" placeholder="09:00">
+            </div>
+
+            <div class="expense-input-group">
+                <label>ชื่อสถานที่ *</label>
+                <input type="text" id="new-place-title" class="expense-input" placeholder="เช่น หอคอย Jiefangbei">
+            </div>
+
+            <div class="expense-input-group">
+                <label>รายละเอียด / การเดินทาง</label>
+                <textarea id="new-place-desc" class="expense-input" rows="2"
+                    placeholder="เช่น นั่ง MRT สาย 2 ลงสถานี Linjiangmen"></textarea>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                <div class="expense-input-group" style="margin-bottom: 0;">
+                    <label>ค่าใช้จ่าย (ถ้ามี)</label>
+                    <input type="text" id="new-place-fee" class="expense-input" placeholder="ฟรี">
+                </div>
+                <div class="expense-input-group" style="margin-bottom: 0;">
+                    <label>ประเภทสถานที่</label>
+                    <select id="new-place-type" class="expense-input" title="ประเภทสถานที่">
+                        <option value="main">แพลนหลัก (วันนี้)</option>
+                        <option value="rec">แนะนำ (Wishlist)</option>
+                    </select>
+                </div>
+            </div>
+
+            <button class="btn btn-g" style="width:100%; justify-content:center; margin-top:16px; border:none;"
+                onclick="saveNewPlace()">เพิ่มสถานที่</button>
+        </div>
+    </div>
+
     <div id="expense-modal" class="modal-backdrop">
         <div class="mc">
-            <button class="close-btn" onclick="document.getElementById('expense-modal').style.display='none'">ปิด</button>
+            <button class="close-btn"
+                onclick="document.getElementById('expense-modal').style.display='none'">ปิด</button>
             <h2 id="expense-modal-title">💰 ลงบัญชีค่าใช้จ่าย</h2>
-            
+
             <input type="hidden" id="expense-item-id">
-            
+
             <div class="expense-input-group">
                 <label>จำนวนเงิน (หยวน ¥)</label>
                 <input type="number" id="expense-amount" class="expense-input" placeholder="เช่น 150">
             </div>
-            
+
             <div class="expense-input-group">
                 <label>ใครเป็นคนจ่าย?</label>
-                <select id="expense-payer" class="expense-input">
+                <select id="expense-payer" class="expense-input" title="เลือกผู้จ่ายเงิน">
                     <option value="Me">ฉัน (Me)</option>
                     <option value="FriendA">เพื่อน A</option>
                     <option value="FriendB">เพื่อน B</option>
                 </select>
             </div>
-            
+
             <div class="expense-input-group">
                 <label>หารกับใครบ้าง?</label>
                 <div>
-                    <label class="person-checkbox"><input type="checkbox" class="expense-split" value="Me" checked> ฉัน (Me)</label>
-                    <label class="person-checkbox"><input type="checkbox" class="expense-split" value="FriendA" checked> เพื่อน A</label>
-                    <label class="person-checkbox"><input type="checkbox" class="expense-split" value="FriendB" checked> เพื่อน B</label>
+                    <label class="person-checkbox"><input type="checkbox" class="expense-split" value="Me" checked> ฉัน
+                        (Me)</label>
+                    <label class="person-checkbox"><input type="checkbox" class="expense-split" value="FriendA" checked>
+                        เพื่อน A</label>
+                    <label class="person-checkbox"><input type="checkbox" class="expense-split" value="FriendB" checked>
+                        เพื่อน B</label>
                 </div>
             </div>
-            
+
             <button class="btn btn-g btn-full-width" onclick="saveExpense()">บันทึกค่าใช้จ่าย</button>
         </div>
     </div>
 
     <div id="transit-modal" class="modal-backdrop">
         <div class="mc">
-            <button class="close-btn" onclick="document.getElementById('transit-modal').style.display='none'">ปิด</button>
+            <button class="close-btn"
+                onclick="document.getElementById('transit-modal').style.display='none'">ปิด</button>
             <h2>🚆 สรุปการเดินทางวันนี้</h2>
             <div id="transit-list" class="modal-content-scroll">
                 <!-- Transit summary will be injected here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Photo Modal -->
+    <div id="photo-modal" class="modal-backdrop" onclick="this.style.display='none'">
+        <div class="mc"
+            style="background:transparent; padding:0; display:flex; justify-content:center; align-items:center; box-shadow:none;"
+            onclick="event.stopPropagation()">
+            <div style="position:relative; max-width:100%;">
+                <button class="close-btn"
+                    style="position:absolute; top:-15px; right:-15px; background:white; color:black; border-radius:50%; width:30px; height:30px; display:flex; justify-content:center; align-items:center; padding:0; box-shadow:0 2px 10px rgba(0,0,0,0.2); z-index:10;"
+                    onclick="document.getElementById('photo-modal').style.display='none'">✕</button>
+                <img id="photo-modal-img" src=""
+                    style="max-width:100%; max-height:80vh; border-radius:8px; display:block; box-shadow:0 5px 25px rgba(0,0,0,0.5);">
+            </div>
+        </div>
+    </div>
+
+    <!-- Wallet Modal -->
+    <div id="wallet-modal" class="modal-backdrop">
+        <div class="mc" style="max-width: 500px; height: 80vh; display: flex; flex-direction: column;">
+            <button class="close-btn"
+                onclick="document.getElementById('wallet-modal').style.display='none'">ปิด</button>
+            <h2>📊 สรุปงบประมาณ (Wallet)</h2>
+
+            <div class="modal-content-scroll" style="flex: 1; padding-right: 8px;">
+                <div id="wallet-total"
+                    style="background: var(--primary); color: white; padding: 16px; border-radius: 12px; margin-bottom: 20px; text-align: center; box-shadow: 0 4px 15px rgba(16, 185, 129, 0.3);">
+                    <div style="font-size: 0.9rem; opacity: 0.9;">ค่าใช้จ่ายรวมทั้งทริป</div>
+                    <div style="font-size: 2.2rem; font-weight: bold; margin-top: 4px;" id="wallet-grand-total">¥ 0
+                    </div>
+                </div>
+
+                <div style="margin-bottom: 20px;">
+                    <h3
+                        style="font-size: 1.1rem; color: var(--tx); border-bottom: 2px solid var(--bd); padding-bottom: 8px; margin-bottom: 12px;">
+                        💸 ใครจ่ายอะไรไปบ้าง</h3>
+                    <div id="wallet-payers" style="display: grid; gap: 10px;">
+                        <!-- Payer bars rendered here -->
+                    </div>
+                </div>
+
+                <div>
+                    <h3
+                        style="font-size: 1.1rem; color: var(--tx); border-bottom: 2px solid var(--bd); padding-bottom: 8px; margin-bottom: 12px;">
+                        🤝 ยอดเคลียร์บิล (ใครต้องโอนให้ใคร)</h3>
+                    <div id="wallet-settlements"
+                        style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; display: grid; gap: 12px;">
+                        <!-- Settlements rendered here -->
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -110,18 +249,21 @@
                         <span>โอกาสฝน 20% (ดึงข้อมูล...)</span>
                     </div>
                 </div>
-                <button class="btn-trash" onclick="openTrashModal()" title="ดูสถานที่ที่ลบไปแล้ว" style="background:#f1f5f9;color:#64748b;border:1px solid #cbd5e1;border-radius:6px;padding:8px;font-size:0.85rem;cursor:pointer;transition:0.2s;display:flex;align-items:center;gap:4px;">🗑️ ถังขยะ <span id="trash-count" class="trash-badge">0</span></button>
+                <button class="btn-trash" onclick="openTrashModal()" title="ดูสถานที่ที่ลบไปแล้ว"
+                    style="background:#f1f5f9;color:#64748b;border:1px solid #cbd5e1;border-radius:6px;padding:8px;font-size:0.85rem;cursor:pointer;transition:0.2s;display:flex;align-items:center;gap:4px;">🗑️
+                    ถังขยะ <span id="trash-count" class="trash-badge">0</span></button>
             </div>
             <div class="subtitle">✨ เลื่อนเพื่อเปลี่ยนวัน | ✎ แตะแก้ข้อความ | ☰ ลากสลับคิว</div>
             <div class="day-tabs" id="day-tabs-container"></div>
             <div class="btn-row">
-                <button class="btn btn-y" onclick="document.getElementById('modal').style.display='flex'">💡 เตรียมตัว</button>
+                <button class="btn btn-y" onclick="document.getElementById('modal').style.display='flex'">💡
+                    เตรียมตัว</button>
                 <button class="btn btn-g" onclick="showOverview()">🗺️ ภาพรวม</button>
-                <button class="btn btn-b" onclick="optimizeRoute()">🪄 เรียงเส้นทาง</button>
-                <button class="btn btn-p" onclick="showTransitSummary()">🚆 การเดินทาง</button>
-                <button class="btn btn-g" onclick="showExpenseSummary()">💰 สรุปค่าใช้จ่าย</button>
-                <button class="btn btn-b" id="copy-btn" onclick="copyItinerary()">📋 คัดลอก</button>
-                <button class="btn btn-p" id="share-btn" onclick="shareLink()">🔗 แชร์</button>
+                <button class="btn btn-w" onclick="copyItinerary()">📋 ก๊อปปี้แพลนวันนี้</button>
+                <button class="btn" onclick="openExpenseModal()"
+                    style="background:#8b5cf6; color:white; border:none;">💰 บัญชีทริป</button>
+                <button class="btn" onclick="openTripSettings()"
+                    style="background:#64748b; color:white; border:none;">⚙️ ตั้งค่าทริป</button>
             </div>
             <div class="search-wrap">
                 <span class="search-icon">🔍</span>
@@ -130,10 +272,19 @@
             </div>
         </div>
         <div id="itinerary-list" class="drop-zone"></div>
+
+        <div class="add-place-container" style="padding: 0 16px 16px 16px; margin-top: 8px;">
+            <button onclick="openAddPlaceModal()"
+                style="width: 100%; padding: 12px; background: white; border: 2px dashed #cbd5e1; border-radius: 8px; color: #64748b; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: 0.2s;">
+                <span style="font-size: 1.2rem;">+</span> เพิ่มสถานที่ใหม่ในวันนี้
+            </button>
+        </div>
+
         <div class="rec-header" onclick="toggleRecs()">
             <span>⭐ Wishlist & แนะนำ</span>
             <div class="wishlist-actions">
-                <button class="btn-add-wishlist" onclick="addNewItem('rec'); event.stopPropagation();" title="เพิ่ม Wishlist">+</button>
+                <button class="btn-add-wishlist" onclick="addNewItem('rec'); event.stopPropagation();"
+                    title="เพิ่ม Wishlist">+</button>
                 <span id="rec-icon">▼</span>
             </div>
         </div>
@@ -155,6 +306,7 @@
     </div>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
     <script type="module" src="js/firebase-app.js"></script>
     <script src="js/app.js"></script>
 </body>

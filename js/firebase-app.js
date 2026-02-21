@@ -1,5 +1,5 @@
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-        import { getDatabase, ref, set, onValue, off } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+        import { getDatabase, ref, set, update, onValue, off } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyD-IHWyFVL4OVc0CmTYX5qSjJru8qie6hs",
@@ -18,6 +18,7 @@
         window._db = db;
         window._fbRef = (path) => ref(db, path);
         window._fbSet = set;
+        window._fbUpdate = update;
         window._fbOnValue = onValue;
         window._fbOff = off;
 
